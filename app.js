@@ -353,3 +353,125 @@ cargarAsientosGuardados();
 cargarCuentasParaAsiento();
 renderBorradorAsiento();
 cargarBalanceComprobacion();
+async function llenarSelectorMayor() {
+  const selectMayor = document.getElementById("mayor-cuenta");
+  if (!selectMayor) return;
+
+  const { data: cuentas } = await supabase
+    .from("plan_cuentas")
+    .select("id, codigo, nombre")
+    .order("codigo", { ascending: true });
+
+  if (!cuentas || cuentas.length === 0) return;
+
+  const valorActual = selectMayor.value;
+  selectMayor.innerHTML = cuentas
+    .map((c) => `<option value="${c.id}">${c.codigo} - ${c.nombre}</option>`)
+    .join("");
+
+  if (valorActual) {
+    selectMayor.value = valorActual;
+  }
+  await cargarLibroMayor();
+}
+
+async function cargarLibroMayor() {
+  const selectMayor = document.getElementById("mayor-cuenta");
+  const tbody = document.getElementById("tabla-libro-mayor");
+  if (!selectMayor || !tbody || !selectMayor.value) return;
+
+  const cuentaId = selectMayor.value;
+  const cuentaObj = cuentasDisponibles.find((c) => c.id === cuentaId);
+  const esDeudora =
+    ["ACTIVO", "COSTO", "GASTO"].includes((cuentaObj?.tipo || "").toUpperCase()) ||
+    (cuentaObj?.naturaleza || "").toUpperCase().includes("DEUDOR");
+
+  const { data: filas, error } = await supabase
+    .from("detalle_asientos")
+    .select("debe, haber, asientos(fecha, glosa, creado_en)")
+    .eq("cuenta_id", cuentaId);
+
+  if (error || !filas || filas.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-3 text-slate-500">Esta cuenta aún no tiene movimientos.</td></tr>`;
+    return;
+  }
+
+  const ordenadas = [...filas].sort((a, b) => {
+    const fA = a.asientos?.fecha || "";
+    const fB = b.asientos?.fecha || "";
+    if (fA !== fB) return fA.localeCompare(fB);
+    return (a.asientos?.creado_en || "").localeCompare(b.asientos?.creado_en || "");
+  });
+
+  let saldo = 0;
+  tbody.innerHTML = ordenadas
+    .map((m) => {
+      const debe = Number(m.debe) || 0;
+      const haber = Number(m.haber) || 0;
+      saldo += esDeudora ? debe - haber : haber - debe;
+
+      return `
+      <tr>
+        <td class="py-2 pr-3 font-mono text-xs">${m.asientos?.fecha || ""}</td>
+        <td class="py-2 pr-3">${m.asientos?.glosa || ""}</td>
+        <td class="py-2 px-3 text-right text-emerald-400">$${debe.toFixed(2)}</td>
+        <td class="py-2 px-3 text-right text-sky-400">$${haber.toFixed(2)}</td>
+        <td class="py-2 pl-3 text-right font-semibold">$${saldo.toFixed(2)}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+async function cargarEstadoResultados() {
+  const resIngresos = document.getElementById("res-ingresos");
+  const resEgresos = document.getElementById("res-egresos");
+  const resUtilidad = document.getElementById("res-utilidad");
+  if (!resIngresos || !resEgresos || !resUtilidad) return;
+
+  const { data: cuentas } = await supabase.from("plan_cuentas").select("id, tipo");
+  const { data: movimientos } = await supabase.from("detalle_asientos").select("cuenta_id, debe, haber");
+
+  const mapaTipo = {};
+  (cuentas || []).forEach((c) => {
+    mapaTipo[c.id] = (c.tipo || "").toUpperCase();
+  });
+
+  let ingresos = 0;
+  let egresos = 0;
+
+  (movimientos || []).forEach((m) => {
+    const tipo = mapaTipo[m.cuenta_id] || "";
+    const debe = Number(m.debe) || 0;
+    const haber = Number(m.haber) || 0;
+
+    if (tipo === "INGRESO") {
+      ingresos += haber - debe;
+    } else if (tipo === "COSTO" || tipo === "GASTO") {
+      egresos += debe - haber;
+    }
+  });
+
+  const utilidad = ingresos - egresos;
+  resIngresos.textContent = `$${ingresos.toFixed(2)}`;
+  resEgresos.textContent = `$${egresos.toFixed(2)}`;
+  resUtilidad.textContent = `${utilidad < 0 ? "-" : ""}$${Math.abs(utilidad).toFixed(2)}`;
+  resUtilidad.className = `text-lg font-semibold mt-1 ${
+    utilidad >= 0 ? "text-emerald-400" : "text-rose-400"
+  }`;
+}
+
+document.getElementById("mayor-cuenta")?.addEventListener("change", cargarLibroMayor);
+
+const actualizarReportesExtra = async () => {
+  await llenarSelectorMayor();
+  await cargarEstadoResultados();
+};
+
+const formAsientoExtra = document.getElementById("form-asiento");
+if (formAsientoExtra) {
+  formAsientoExtra.addEventListener("submit", () => {
+    setTimeout(actualizarReportesExtra, 450);
+  });
+}
+
+actualizarReportesExtra();
