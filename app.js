@@ -446,7 +446,12 @@ async function cargarEstadoResultados() {
 
     if (tipo === "INGRESO") {
       ingresos += haber - debe;
-    } else if (tipo === "COSTO" || tipo === "GASTO") {
+   } else if (
+      tipo === "COSTO" ||
+      tipo === "GASTO" ||
+      tipo.includes("COSTO") ||
+      tipo.includes("GASTO")
+    ) {
       egresos += debe - haber;
     }
   });
