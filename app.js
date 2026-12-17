@@ -295,6 +295,28 @@ async function cargarBalanceComprobacion() {
       </tr>`;
     })
     .join("");
+  let totalDebe = 0;
+  let totalHaber = 0;
+
+  (movimientos || []).forEach((m) => {
+    totalDebe += Number(m.debe) || 0;
+    totalHaber += Number(m.haber) || 0;
+  });
+
+  const cuadra = Math.abs(totalDebe - totalHaber) < 0.005;
+
+  tbody.innerHTML += `
+    <tr class="bg-slate-950/80 font-semibold border-t-2 border-slate-700">
+      <td colspan="2" class="py-2.5 pr-4 text-right text-slate-200">
+        TOTALES ${cuadra ? "(CUADRADO)" : "(DESCUADRADO)"}
+      </td>
+      <td class="py-2.5 px-3 text-right text-emerald-400">$${totalDebe.toFixed(2)}</td>
+      <td class="py-2.5 px-3 text-right text-sky-400">$${totalHaber.toFixed(2)}</td>
+      <td class="py-2.5 pl-3 text-right ${cuadra ? "text-emerald-400" : "text-rose-400"}">
+        ${cuadra ? "OK" : "$" + Math.abs(totalDebe - totalHaber).toFixed(2)}
+      </td>
+    </tr>
+  `;
   async function cargarAsientosGuardados() {
   const tbody = document.getElementById("tabla-asientos-guardados");
   if (!tbody) return;
