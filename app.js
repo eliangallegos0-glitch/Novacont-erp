@@ -424,9 +424,22 @@ async function cargarLibroMayor() {
     if (fA !== fB) return fA.localeCompare(fB);
     return (a.asientos?.creado_en || "").localeCompare(b.asientos?.creado_en || "");
   });
+  const desde = document.getElementById("mayor-desde")?.value || "";
+const hasta = document.getElementById("mayor-hasta")?.value || "";
+const buscar = (document.getElementById("mayor-buscar")?.value || "").toLowerCase().trim();
+
+const filtradas = ordenadas.filter((m) => {
+  const fecha = m.asientos?.fecha || "";
+  const glosa = (m.asientos?.glosa || "").toLowerCase();
+
+  if (desde && fecha < desde) return false;
+  if (hasta && fecha > hasta) return false;
+  if (buscar && !glosa.includes(buscar)) return false;
+  return true;
+});
 
   let saldo = 0;
-  tbody.innerHTML = ordenadas
+  tbody.innerHTML = filtradas
     .map((m) => {
       const debe = Number(m.debe) || 0;
       const haber = Number(m.haber) || 0;
@@ -502,3 +515,15 @@ if (formAsientoExtra) {
 }
 
 actualizarReportesExtra();
+["mayor-desde", "mayor-hasta", "mayor-buscar"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("input", cargarLibroMayor);
+  document.getElementById(id)?.addEventListener("change", cargarLibroMayor);
+});
+
+document.getElementById("btn-limpiar-mayor")?.addEventListener("click", () => {
+  ["mayor-desde", "mayor-hasta", "mayor-buscar"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  cargarLibroMayor();
+});
